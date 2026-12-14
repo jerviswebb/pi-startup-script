@@ -90,4 +90,6 @@ unset tailscale_auth_key
 
 echo "Tailscale IP:"
 ssh -n "$target" 'tailscale ip -4'
-echo "Done. Check that $serial appears in the Tailscale admin console before using the dashboard."
+printf '\nHardware ID: %s\n' "$serial"
+echo "Enter this Hardware ID when creating the device in Manage IoT Devices."
+echo "Check that it also appears in the Tailscale admin console before using the dashboard."
