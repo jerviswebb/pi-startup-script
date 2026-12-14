@@ -33,7 +33,7 @@ It takes two arguments, in this order:
 1. The Pi's current IP address on the local network, such as `192.0.2.10`.
 2. The path on **your computer** to the **public** Ansible SSH key (`.pub`) matching this site's dashboard `AnsibleSSHKey` private key. Never give the script the private key.
 
-The script prompts for the `ansible` SSH password as needed and separately prompts for the Tailscale auth key. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments.
+The script uses `ssh-copy-id -i PUBLIC_KEY ansible@PI_IP_ADDRESS`, which prompts for the `ansible` SSH password as needed. The existing `ansible` account must be able to write its own `/home/ansible/.ssh/authorized_keys`; fix its ownership on the Pi if `ssh-copy-id` reports a permission error. The script separately prompts for the Tailscale auth key. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments.
 
 ### Linux or Ubuntu/WSL
 
@@ -44,7 +44,7 @@ bash setup-new-pi.sh 192.0.2.10 /path/to/site-ansible-key.pub
 
 ### Windows without WSL
 
-1. Install [Git for Windows](https://git-scm.com/install/win), then open **Git Bash** from the Start menu. Run these commands in Git Bash, not PowerShell or Command Prompt.
+1. Install [Git for Windows](https://git-scm.com/install/win) with its bundled OpenSSH client, then open **Git Bash** from the Start menu. Run `command -v ssh-copy-id` to check that it is available. Windows' built-in OpenSSH does not provide `ssh-copy-id`. Run the setup commands in Git Bash, not PowerShell or Command Prompt.
 2. Download the script and run it. In Git Bash, a Windows path such as `C:\Users\YourName\Downloads\site-ansible-key.pub` becomes `/c/Users/YourName/Downloads/site-ansible-key.pub`. Put quotes around a path containing spaces.
 
    ```bash

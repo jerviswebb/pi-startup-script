@@ -11,7 +11,7 @@ pi_ip=$1
 public_key_file=$2
 target="ansible@$pi_ip"
 
-for command in ssh ssh-keygen base64 tr; do
+for command in ssh ssh-copy-id ssh-keygen tr; do
     command -v "$command" >/dev/null || {
         echo "Missing local command: $command" >&2
         exit 1
@@ -39,25 +39,8 @@ ssh-keygen -lf "$public_key_file" >/dev/null || {
     exit 1
 }
 
-# The public key is not secret. Base64 keeps it safe as one remote shell argument.
-public_key_base64=$(base64 < "$public_key_file" | tr -d '\r\n')
-
 echo "Installing the Ansible public key on $pi_ip (SSH may ask for the ansible password)..."
-ssh "$target" "sudo -n bash -s -- '$public_key_base64'" <<'REMOTE_KEY'
-set -euo pipefail
-public_key=$(printf '%s' "$1" | base64 --decode)
-home_dir=$(getent passwd ansible | cut -d: -f6)
-group=$(id -gn ansible)
-authorized_keys="$home_dir/.ssh/authorized_keys"
-
-install -d -o ansible -g "$group" -m 700 "$home_dir/.ssh"
-touch "$authorized_keys"
-chown ansible:"$group" "$authorized_keys"
-chmod 600 "$authorized_keys"
-if ! grep -Fxq -- "$public_key" "$authorized_keys"; then
-    printf '\n%s\n' "$public_key" >> "$authorized_keys"
-fi
-REMOTE_KEY
+ssh-copy-id -i "$public_key_file" "$target"
 
 echo "Installing Tailscale if needed..."
 ssh "$target" 'bash -s' <<'REMOTE_TAILSCALE'
