@@ -1,6 +1,6 @@
 # Pi Startup Script
 
-The first-boot service expands the root filesystem and regenerates SSH host keys so each cloned Pi has its own SSH server identity. It creates `/opt/.do_not_remove` only after both steps succeed. Later boots skip the script.
+The first-boot service expands the root filesystem, sets the Pi's operating-system hostname to its CPU serial, and regenerates SSH host keys so each clone has its own SSH server identity. It creates `/opt/.do_not_remove` only after all steps succeed. Later boots skip the script.
 
 ## Install on the template Pi
 
@@ -22,7 +22,7 @@ sudo shutdown -h now
 
 Read the SD card into a `.img` file. In the **offline image**, leave `/etc/machine-id` empty so systemd creates a unique ID on each clone. If `/var/lib/dbus/machine-id` is a separate regular file, empty it too. Do not clear these files on the running template Pi. Shrink and compress the image after this cleanup.
 
-Flash a test Pi and check that `/opt/.do_not_remove` exists and SSH works. Before dashboard deployment, install the matching site's Ansible SSH public key and join the Pi to Tailscale under its hardware serial. You can do that with the setup script below.
+Flash a test Pi and check that `hostname` matches the `Serial` line in `/proc/cpuinfo`, `/opt/.do_not_remove` exists, and SSH works. Before dashboard deployment, install the matching site's Ansible SSH public key and join the Pi to Tailscale under its hardware serial. You can do that with the setup script below.
 
 ## Set up a new Pi without cloning this repository
 
@@ -52,6 +52,6 @@ bash setup-new-pi.sh 192.0.2.10 /path/to/site-ansible-key.pub
    bash setup-new-pi.sh 192.0.2.10 "/c/Users/YourName/Downloads/site-ansible-key.pub"
    ```
 
-The script installs the public key in `ansible`'s `authorized_keys`, then uses Tailscale's `curl -fsSL https://tailscale.com/install.sh | sh` installer if Tailscale is absent. It runs `sudo tailscale up` with the entered auth key and sets the Pi's Tailscale name to its hardware serial. It refuses to enroll a Pi that already has a Tailscale IP; inspect that Pi before reusing a cloned identity. It does not change the Pi's operating-system hostname.
+The script installs the public key in `ansible`'s `authorized_keys`, then uses Tailscale's `curl -fsSL https://tailscale.com/install.sh | sh` installer if Tailscale is absent. It runs `sudo tailscale up` with the entered auth key and sets the Pi's Tailscale name to its hardware serial. It refuses to enroll a Pi that already has a Tailscale IP; inspect that Pi before reusing a cloned identity. The first-boot service sets the operating-system hostname separately.
 
 The auth key is read from the terminal and sent over SSH to `tailscale up` through standard input. The script does not store the auth key on the Pi or put it in shell history. After it finishes, it prints **Hardware ID: `<Pi serial>`**. Use that value when creating the device in **Manage IoT Devices**. Confirm the Pi appears in the Tailscale admin console and check that the dashboard runner's private key can log in and run `sudo -n true` before creating the device in the dashboard.
