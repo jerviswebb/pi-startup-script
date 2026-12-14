@@ -1,8 +1,9 @@
 [Unit]
 Description=First Install
-After=zerotier-one.service
+Before=ssh.service sshd.service
 
 [Service]
+Type=oneshot
 ExecStart=/bin/bash /opt/.first_install.sh
 
 [Install]
