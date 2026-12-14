@@ -47,7 +47,7 @@ ssh "$target" 'bash -s' <<'REMOTE_TAILSCALE'
 set -euo pipefail
 sudo -n true
 if ! command -v tailscale >/dev/null; then
-    curl -fsSL https://tailscale.com/install.sh | sudo -n sh
+    curl -fsSL https://tailscale.com/install.sh | sh
 fi
 sudo -n systemctl enable --now tailscaled
 if [[ -n $(tailscale ip -4 2>/dev/null || true) ]]; then
