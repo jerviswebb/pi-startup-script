@@ -33,7 +33,7 @@ It takes two arguments, in this order:
 1. The Pi's current IP address on the local network, such as `192.0.2.10`.
 2. The path on **your computer** to the **public** Ansible SSH key (`.pub`) matching this site's dashboard `AnsibleSSHKey` private key. Never give the script the private key.
 
-The script uses `ssh-copy-id -i PUBLIC_KEY ansible@PI_IP_ADDRESS`, which prompts for the `ansible` SSH password as needed. The existing `ansible` account must be able to write its own `/home/ansible/.ssh/authorized_keys`; fix its ownership on the Pi if `ssh-copy-id` reports a permission error. The script separately prompts for the Tailscale auth key. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments.
+The script prompts for the Tailscale auth key, then opens one SSH connection to the Pi. SSH may ask for the `ansible` login password once. In that connection, the script uses passwordless sudo to make `/home/ansible/.ssh/authorized_keys` writable by `ansible`, adds the supplied public key if needed, and enrolls Tailscale. It preserves any keys already in the file. You do not need to rebuild the image to fix an existing Pi's SSH key permissions. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments. Do not put the SSH password on the command line.
 
 ### Linux or Ubuntu/WSL
 
@@ -44,7 +44,7 @@ bash setup-new-pi.sh 192.0.2.10 /path/to/site-ansible-key.pub
 
 ### Windows without WSL
 
-1. Install [Git for Windows](https://git-scm.com/install/win) with its bundled OpenSSH client, then open **Git Bash** from the Start menu. Run `command -v ssh-copy-id` to check that it is available. Windows' built-in OpenSSH does not provide `ssh-copy-id`. Run the setup commands in Git Bash, not PowerShell or Command Prompt.
+1. Install [Git for Windows](https://git-scm.com/install/win) with its bundled OpenSSH client, then open **Git Bash** from the Start menu. Run the setup commands in Git Bash, not PowerShell or Command Prompt.
 2. Download the script and run it. In Git Bash, a Windows path such as `C:\Users\YourName\Downloads\site-ansible-key.pub` becomes `/c/Users/YourName/Downloads/site-ansible-key.pub`. Put quotes around a path containing spaces.
 
    ```bash
@@ -54,4 +54,4 @@ bash setup-new-pi.sh 192.0.2.10 /path/to/site-ansible-key.pub
 
 The script installs the public key in `ansible`'s `authorized_keys`, then uses Tailscale's `curl -fsSL https://tailscale.com/install.sh | sh` installer if Tailscale is absent. It runs `sudo tailscale up` with the entered auth key and sets the Pi's Tailscale name to its hardware serial. It refuses to enroll a Pi that already has a Tailscale IP; inspect that Pi before reusing a cloned identity. The first-boot service sets the operating-system hostname separately.
 
-The auth key is read from the terminal and sent over SSH to `tailscale up` through standard input. The script does not store the auth key on the Pi or put it in shell history. After it finishes, it prints **Hardware ID: `<Pi serial>`**. Use that value when creating the device in **Manage IoT Devices**. Confirm the Pi appears in the Tailscale admin console and check that the dashboard runner's private key can log in and run `sudo -n true` before creating the device in the dashboard.
+The auth key is read from the terminal and sent over SSH through standard input. The script does not store the auth key on the Pi or put it in shell history. After it finishes, it prints **Hardware ID: `<Pi serial>`**. Use that value when creating the device in **Manage IoT Devices**. Confirm the Pi appears in the Tailscale admin console and check that the dashboard runner's private key can log in and run `sudo -n true` before creating the device in the dashboard.

@@ -11,7 +11,7 @@ pi_ip=$1
 public_key_file=$2
 target="ansible@$pi_ip"
 
-for command in ssh ssh-copy-id ssh-keygen tr; do
+for command in ssh ssh-keygen; do
     command -v "$command" >/dev/null || {
         echo "Missing local command: $command" >&2
         exit 1
@@ -39,38 +39,6 @@ ssh-keygen -lf "$public_key_file" >/dev/null || {
     exit 1
 }
 
-echo "Installing the Ansible public key on $pi_ip (SSH may ask for the ansible password)..."
-ssh-copy-id -i "$public_key_file" "$target"
-
-echo "Installing Tailscale if needed..."
-ssh "$target" 'bash -s' <<'REMOTE_TAILSCALE'
-set -euo pipefail
-sudo -n true
-if ! command -v tailscale >/dev/null; then
-    curl -fsSL https://tailscale.com/install.sh | sh
-fi
-sudo -n systemctl enable --now tailscaled
-if [[ -n $(tailscale ip -4 2>/dev/null || true) ]]; then
-    echo "This Pi already has a Tailscale identity. Check it before enrolling again." >&2
-    exit 1
-fi
-REMOTE_TAILSCALE
-
-serial=$(ssh "$target" 'bash -s' <<'REMOTE_SERIAL'
-set -euo pipefail
-if [[ -r /proc/device-tree/serial-number ]]; then
-    tr -d '\000' < /proc/device-tree/serial-number
-else
-    awk '/^Serial[[:space:]]*:/ { print $3; exit }' /proc/cpuinfo
-fi
-REMOTE_SERIAL
-)
-serial=$(printf '%s' "$serial" | tr '[:upper:]' '[:lower:]')
-[[ $serial =~ ^[0-9a-f]{8,32}$ ]] || {
-    echo "Could not read a valid Pi hardware serial; refusing to register a generic Tailscale name." >&2
-    exit 1
-}
-
 [[ -r /dev/tty ]] || {
     echo "An interactive terminal is required to enter the Tailscale auth key." >&2
     exit 1
@@ -82,14 +50,64 @@ printf '\n' >&2
     exit 1
 }
 
+echo "Setting up $pi_ip (SSH may ask for the ansible password once)..."
+# Send the validated public key and Tailscale auth key as shell-quoted data over
+# encrypted SSH standard input. Neither value appears in a command argument.
+{
+    printf 'public_key=%q\n' "$(cat "$public_key_file")"
+    printf 'tailscale_auth_key=%q\n' "$tailscale_auth_key"
+    cat <<'REMOTE_SETUP'
+set -euo pipefail
+
+if ! sudo -n true; then
+    echo "The ansible user needs passwordless sudo on this Pi." >&2
+    exit 1
+fi
+
+if [[ -r /proc/device-tree/serial-number ]]; then
+    serial=$(tr -d '\000' < /proc/device-tree/serial-number)
+else
+    serial=$(awk '/^Serial[[:space:]]*:/ { print $3; exit }' /proc/cpuinfo)
+fi
+serial=$(printf '%s' "$serial" | tr '[:upper:]' '[:lower:]')
+[[ $serial =~ ^[0-9a-f]{8,32}$ ]] || {
+    echo "Could not read a valid Pi hardware serial; refusing to register a generic Tailscale name." >&2
+    exit 1
+}
+
+sudo -n mkdir -p /home/ansible/.ssh
+sudo -n chown ansible:ansible /home/ansible/.ssh
+sudo -n chmod 700 /home/ansible/.ssh
+sudo -n touch /home/ansible/.ssh/authorized_keys
+sudo -n chown ansible:ansible /home/ansible/.ssh/authorized_keys
+sudo -n chmod 600 /home/ansible/.ssh/authorized_keys
+
+# Add the public key only if its key data is not already present (the comment may differ).
+key_data=$(awk '{ print $2 }' <<< "$public_key")
+if ! awk -v key="$key_data" '$2 == key { found = 1 } END { exit !found }' /home/ansible/.ssh/authorized_keys; then
+    printf '%s\n' "$public_key" >> /home/ansible/.ssh/authorized_keys
+fi
+unset public_key key_data
+
+echo "Installing Tailscale if needed..."
+if ! command -v tailscale >/dev/null; then
+    curl -fsSL https://tailscale.com/install.sh | sh
+fi
+sudo -n systemctl enable --now tailscaled
+if [[ -n $(tailscale ip -4 2>/dev/null || true) ]]; then
+    echo "This Pi already has a Tailscale identity. Check it before enrolling again." >&2
+    exit 1
+fi
+
 echo "Joining the tailnet as $serial..."
-# Tailscale reads the key from SSH standard input; it is never placed in a command argument or saved in the image.
-printf '%s\n' "$tailscale_auth_key" |
-    ssh "$target" "sudo -n tailscale up --auth-key=file:/dev/stdin --hostname=$serial"
+printf '%s\n' "$tailscale_auth_key" | sudo -n tailscale up --auth-key=file:/dev/stdin --hostname="$serial"
 unset tailscale_auth_key
 
 echo "Tailscale IP:"
-ssh -n "$target" 'tailscale ip -4'
+tailscale ip -4
 printf '\nHardware ID: %s\n' "$serial"
 echo "Enter this Hardware ID when creating the device in Manage IoT Devices."
 echo "Check that it also appears in the Tailscale admin console before using the dashboard."
+REMOTE_SETUP
+} | ssh "$target" 'bash -s'
+unset tailscale_auth_key
