@@ -33,7 +33,7 @@ It takes two arguments, in this order:
 1. The Pi's current IP address on the local network, such as `192.0.2.10`.
 2. The path on **your computer** to the **public** Ansible SSH key (`.pub`) matching this site's dashboard `AnsibleSSHKey` private key. Never give the script the private key.
 
-The script uses `ssh-copy-id -i PUBLIC_KEY ansible@PI_IP_ADDRESS`, which prompts for the `ansible` SSH password as needed. The existing `ansible` account must be able to write its own `/home/ansible/.ssh/authorized_keys`. If `ssh-copy-id` reports `cannot create .ssh/authorized_keys: Permission denied`, sign in with `ssh ansible@PI_IP_ADDRESS` and run the ownership and permission commands printed by the script, then retry it. Fix the same permissions on the template Pi before cloning more images. The script separately prompts for the Tailscale auth key. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments.
+The script first uses passwordless sudo on the Pi to make `/home/ansible/.ssh/authorized_keys` writable by `ansible`, preserving any keys already there. It then runs `ssh-copy-id -i PUBLIC_KEY ansible@PI_IP_ADDRESS`. SSH may prompt for the `ansible` password during these steps. You do not need to rebuild the image to fix an existing Pi's SSH key permissions. The script separately prompts for the Tailscale auth key. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments.
 
 ### Linux or Ubuntu/WSL
 

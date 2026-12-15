@@ -39,20 +39,24 @@ ssh-keygen -lf "$public_key_file" >/dev/null || {
     exit 1
 }
 
-echo "Installing the Ansible public key on $pi_ip (SSH may ask for the ansible password)..."
+echo "Checking Ansible SSH key permissions on $pi_ip (SSH may ask for the ansible password)..."
+if ! ssh "$target" 'bash -s' <<'REMOTE_SSH_PERMISSIONS'
+set -euo pipefail
+sudo -n mkdir -p /home/ansible/.ssh
+sudo -n chown ansible:ansible /home/ansible/.ssh
+sudo -n chmod 700 /home/ansible/.ssh
+sudo -n touch /home/ansible/.ssh/authorized_keys
+sudo -n chown ansible:ansible /home/ansible/.ssh/authorized_keys
+sudo -n chmod 600 /home/ansible/.ssh/authorized_keys
+REMOTE_SSH_PERMISSIONS
+then
+    echo "Could not prepare the ansible SSH key file. Check SSH access and passwordless sudo on the Pi." >&2
+    exit 1
+fi
+
+echo "Installing the Ansible public key on $pi_ip..."
 if ! ssh-copy-id -i "$public_key_file" "$target"; then
-    cat >&2 <<EOF
-Could not add the public key. If the Pi reported that it cannot create
-.ssh/authorized_keys, sign in with: ssh $target
-Then run these commands on the Pi and retry this script:
-  sudo mkdir -p /home/ansible/.ssh
-  sudo chown ansible:ansible /home/ansible/.ssh
-  sudo chmod 700 /home/ansible/.ssh
-  sudo touch /home/ansible/.ssh/authorized_keys
-  sudo chown ansible:ansible /home/ansible/.ssh/authorized_keys
-  sudo chmod 600 /home/ansible/.ssh/authorized_keys
-These commands preserve any keys already in authorized_keys.
-EOF
+    echo "Could not add the public key. Check SSH access to $target and the Pi's SSH configuration." >&2
     exit 1
 fi
 
