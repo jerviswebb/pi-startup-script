@@ -40,7 +40,21 @@ ssh-keygen -lf "$public_key_file" >/dev/null || {
 }
 
 echo "Installing the Ansible public key on $pi_ip (SSH may ask for the ansible password)..."
-ssh-copy-id -i "$public_key_file" "$target"
+if ! ssh-copy-id -i "$public_key_file" "$target"; then
+    cat >&2 <<EOF
+Could not add the public key. If the Pi reported that it cannot create
+.ssh/authorized_keys, sign in with: ssh $target
+Then run these commands on the Pi and retry this script:
+  sudo mkdir -p /home/ansible/.ssh
+  sudo chown ansible:ansible /home/ansible/.ssh
+  sudo chmod 700 /home/ansible/.ssh
+  sudo touch /home/ansible/.ssh/authorized_keys
+  sudo chown ansible:ansible /home/ansible/.ssh/authorized_keys
+  sudo chmod 600 /home/ansible/.ssh/authorized_keys
+These commands preserve any keys already in authorized_keys.
+EOF
+    exit 1
+fi
 
 echo "Installing Tailscale if needed..."
 ssh "$target" 'bash -s' <<'REMOTE_TAILSCALE'
