@@ -1,6 +1,6 @@
 # Pi Startup Script
 
-The first-boot service expands the root filesystem, sets the Pi's operating-system hostname to its CPU serial, and regenerates SSH host keys so each clone has its own SSH server identity. It creates `/opt/.do_not_remove` only after all steps succeed. Later boots skip the script.
+The first-boot service expands the root filesystem, sets the Pi's operating-system hostname to its CPU serial, regenerates SSH host keys so each clone has its own SSH server identity, and prepares `/home/ansible/.ssh/authorized_keys` with `ansible:ansible` ownership and SSH-safe permissions. It preserves existing keys. It creates `/opt/.do_not_remove` only after all steps succeed. Later boots skip the script.
 
 ## Install on the template Pi
 
@@ -33,7 +33,7 @@ It takes two arguments, in this order:
 1. The Pi's current IP address on the local network, such as `192.0.2.10`.
 2. The path on **your computer** to the **public** Ansible SSH key (`.pub`) matching this site's dashboard `AnsibleSSHKey` private key. Never give the script the private key.
 
-The script prompts for the Tailscale auth key, then opens one SSH connection to the Pi. SSH may ask for the `ansible` login password once. In that connection, the script uses passwordless sudo to fix permissions on the existing `ansible` home directory, `.ssh` directory, and `/home/ansible/.ssh/authorized_keys`; it does not create them. It verifies that `ansible` can write the key file, adds the supplied public key if needed, and enrolls Tailscale. It preserves any keys already in the file. You do not need to rebuild the image to fix an existing Pi's SSH key permissions. To edit the file later, log in as `ansible` and run `nano /home/ansible/.ssh/authorized_keys` without `sudo`; `sudoedit` refuses to edit files inside user-writable directories. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments. Do not put the SSH password on the command line.
+The script prompts for the Tailscale auth key, then opens one SSH connection to the Pi. SSH may ask for the `ansible` login password once. In that connection, the script uses passwordless sudo to create or repair the `ansible` home directory, `.ssh` directory, and `/home/ansible/.ssh/authorized_keys` with `ansible:ansible` ownership. It verifies that `ansible` can write the key file, adds the supplied public key if needed, and enrolls Tailscale. It preserves any keys already in the file. You do not need to rebuild the image to fix an existing Pi's SSH key permissions. To edit the file later, log in as `ansible` and run `nano /home/ansible/.ssh/authorized_keys` without `sudo`; `sudoedit` refuses to edit files inside user-writable directories. Paste only the auth key from the Tailscale console install script, not the whole install command. Use an auth key for the intended tailnet and `tag:rpi`; do not put it in the command arguments. Do not put the SSH password on the command line.
 
 If you see `cannot create .ssh/authorized_keys: Permission denied`, you have an older downloaded script that still runs `ssh-copy-id`. Download `setup-new-pi.sh` again before retrying.
 

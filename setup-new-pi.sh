@@ -75,16 +75,12 @@ serial=$(printf '%s' "$serial" | tr '[:upper:]' '[:lower:]')
     exit 1
 }
 
-if ! sudo -n test -d /home/ansible/.ssh || ! sudo -n test -f /home/ansible/.ssh/authorized_keys; then
-    echo "Expected /home/ansible/.ssh/authorized_keys to already exist in this Pi image." >&2
-    exit 1
-fi
-sudo -n chown ansible:ansible /home/ansible
-sudo -n chmod u+rwx,go-w /home/ansible
-sudo -n chown ansible:ansible /home/ansible/.ssh
-sudo -n chmod 700 /home/ansible/.ssh
+# Repair ownership from cloned images and create the SSH paths if needed.
+sudo -n install -d -o ansible -g ansible -m 0700 /home/ansible
+sudo -n install -d -o ansible -g ansible -m 0700 /home/ansible/.ssh
+sudo -n touch /home/ansible/.ssh/authorized_keys
 sudo -n chown ansible:ansible /home/ansible/.ssh/authorized_keys
-sudo -n chmod 600 /home/ansible/.ssh/authorized_keys
+sudo -n chmod 0600 /home/ansible/.ssh/authorized_keys
 if [[ ! -w /home/ansible/.ssh/authorized_keys ]]; then
     echo "The ansible user still cannot write /home/ansible/.ssh/authorized_keys." >&2
     ls -ld /home/ansible /home/ansible/.ssh /home/ansible/.ssh/authorized_keys >&2

@@ -26,6 +26,14 @@ echo "Regenerating SSH host keys..."
 rm -f /etc/ssh/ssh_host_*
 ssh-keygen -A
 
+# Cloned images can retain a stale numeric owner on the ansible SSH directory.
+# Prepare the key file without replacing keys already present in the image.
+install -d -o ansible -g ansible -m 0700 /home/ansible
+install -d -o ansible -g ansible -m 0700 /home/ansible/.ssh
+touch /home/ansible/.ssh/authorized_keys
+chown ansible:ansible /home/ansible/.ssh/authorized_keys
+chmod 0600 /home/ansible/.ssh/authorized_keys
+
 # Mark setup complete only after all steps succeed.
 touch "$marker"
 
